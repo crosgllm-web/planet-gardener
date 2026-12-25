@@ -6,6 +6,9 @@
 <meta name="claude:search" content="A calm mobile puzzle game in French. The player gardens small bare planets: they pick a gesture such as comet, seeds, rain or volcano, touch the planet's rim, and terrains change until the goals are met. When a planet succeeds, animals and small villages settle on it. Three planets make one short expedition, which then joins a growing galaxy. Illustrated teal night sky with a peach control panel. Also: jeu de réflexion, planet terraforming puzzle.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0d3238">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light;--nuit:#0d3238;--clair:#fbf1e4;--sol:#f8d6bf;--encre:#15343a;--corail:#c8402a;--tuile:#fff2e6}
@@ -570,6 +573,7 @@ function demarre(d) {
   synchronise();
 }
 taille(); rendre(); requestAnimationFrame(image_suivante);
+if (!window.claude && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Hors ligne indisponible', e));
 const chaud = window.claude?.hot; chaud?.snapshot?.(() => ({ S: JSON.parse(JSON.stringify(S)), vue }));
 if (chaud?.ready) chaud.ready(demarre); else demarre(chaud?.data);
 }
