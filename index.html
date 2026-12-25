@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Jardinier de planètes</title>
-<meta name="claude:search" content="A calm mobile puzzle game in French. The player gardens small bare planets: they pick a gesture such as comet, seeds, rain or volcano, touch the planet's rim, and terrains change until the goals are met. When a planet succeeds, animals and small villages settle on it. Three planets make one short expedition, which then joins a growing galaxy. Illustrated teal night sky with a peach control panel. Also: jeu de réflexion, planet terraforming puzzle.">
+<meta name="claude:search" content="A calm mobile puzzle game in French. The player gardens small bare planets: they pick a gesture such as comet, seeds, rain or volcano, touch the planet's rim, and terrains change until the goals are met. When a planet succeeds, animals and small villages settle on it. Several player profiles each keep their own progress. Three planets make one short expedition, which then joins a growing galaxy. Illustrated teal night sky with a peach control panel. Also: jeu de réflexion, planet terraforming puzzle.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0d3238">
 <link rel="manifest" href="manifest.webmanifest">
@@ -32,8 +32,8 @@ header svg{width:22px;height:22px}
 #buts canvas{width:44px;height:44px;flex:none}
 #buts b{font-weight:600;font-size:18px;display:block}
 #buts li{position:relative}#buts .ok b{color:#c4f08c}#buts .ok::before{content:"✓";position:absolute;left:-5px;top:-3px;width:20px;height:20px;border-radius:50%;background:#c4f08c;color:var(--encre);font:600 14px/20px sans-serif;text-align:center}
-#scene{flex:1;min-height:150px}
-#panneau{background:var(--sol);color:var(--encre);border-radius:50% 50% 0 0/26px 26px 0 0;padding:24px 16px 16px}
+#scene{flex:1;min-height:0}
+#panneau{max-height:78%;overflow-y:auto;background:var(--sol);color:var(--encre);border-radius:50% 50% 0 0/26px 26px 0 0;padding:24px 16px 16px}
 h1,h2{margin:0;font-weight:600;line-height:1.05;text-wrap:balance}
 h1{font-size:clamp(32px,9vw,46px)}h2{font-size:30px}
 p{margin:6px 0 0;text-wrap:pretty}
@@ -54,6 +54,17 @@ p{margin:6px 0 0;text-wrap:pretty}
 button{cursor:pointer}button:disabled{cursor:default}
 button:focus-visible{outline:3px solid #2b7bb9;outline-offset:2px}
 [hidden]{display:none!important}
+#joueur{width:auto;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 8px;border:0;border-radius:22px;background:#ffffff1c;color:inherit;font:500 16px/1 Fredoka,sans-serif;max-width:100%}
+#joueur canvas{width:32px;height:32px;flex:none}
+#profils{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px;text-align:left}
+#profils li{display:flex;gap:4px;align-items:center}
+#profils button{border:0;font:400 15px/1.25 Fredoka,sans-serif;color:var(--encre)}
+.qui{flex:1;display:flex;align-items:center;gap:10px;min-height:56px;padding:4px 12px 4px 6px;border-radius:18px;background:var(--tuile);text-align:left}
+.qui canvas{width:44px;height:44px;flex:none}.qui b{display:block;font-weight:600;font-size:17px;overflow-wrap:anywhere}
+#profils .qui[aria-current]{background:var(--encre);color:var(--clair)}
+#profils .modif{background:none;min-height:48px;padding:0 8px;text-decoration:underline;text-underline-offset:3px}
+form label{display:block;margin:8px 0 6px}
+#nom{width:100%;max-width:320px;height:50px;border:2px solid var(--encre);border-radius:16px;background:#fff;color:var(--encre);font:500 18px/1 Fredoka,sans-serif;text-align:center;-webkit-user-select:text;user-select:text}
 #voix{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:379px){#outils button{font-size:12px;letter-spacing:-.3px}}
 @media(max-height:600px){#regle{min-height:0}#outils button{height:66px}#buts canvas{width:34px;height:34px}}
@@ -303,7 +314,40 @@ let S = { systemes: [], cours: null, son: true };
 let vue = 'accueil', choisi = null, cible = -1, visible = -1, message = '', bilan = null, tourne = 0;
 let nait = [], eclats = [], debut = performance.now() / 1000;
 const niveau = () => 1 + S.systemes.filter(s => s.plein).length;
-const garde = () => { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch {} };
+// Profils : le premier garde la clé d'origine, pour ne rien perdre des parties d'avant les profils.
+const CLE_PROFILS = CLE + ':profils', MAX_PROFILS = 6;
+let P = { actif: 'p1', liste: [{ id: 'p1', nom: 'Joueur 1', image: 0 }] }, edite = null, saisie = '', efface = false;
+const cle = id => id === 'p1' ? CLE : CLE + ':' + id;
+const lis = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const gardeProfils = () => { try { localStorage.setItem(CLE_PROFILS, JSON.stringify(P)); } catch {} };
+const profil = () => P.liste.find(p => p.id === P.actif);
+function chargeProfils() {
+  const d = lis(CLE_PROFILS); if (!d || !Array.isArray(d.liste)) return;
+  const l = d.liste.filter(p => p && /^p[a-z0-9]+$/.test(p.id) && typeof p.nom === 'string');
+  if (l.length) P = { liste: l, actif: l.some(p => p.id === d.actif) ? d.actif : l[0].id };
+}
+function ouvreProfil(id) {
+  if (id !== P.actif) {
+    garde(); P.actif = id; gardeProfils();
+    S = { systemes: [], cours: null, son: true }; charge(lis(cle(id))); synchronise();
+  }
+  vue = 'accueil'; bilan = null; edite = null; visible = -1; cible = -1; choisi = null; places = []; rendre();
+}
+function valideProfil() {
+  const nom = saisie.trim().replace(/\s+/g, ' ').slice(0, 16); if (!nom) return $('nom')?.focus();
+  if (edite !== 'nouveau') { P.liste.find(p => p.id === edite).nom = nom; gardeProfils(); edite = null; return rendre(); }
+  const pris = P.liste.map(p => p.image), image = [0, 1, 2, 3, 4, 5].find(i => !pris.includes(i)) ?? 0;
+  const id = 'p' + Date.now().toString(36); P.liste.push({ id, nom, image }); ouvreProfil(id);
+}
+function supprimeProfil() {
+  const id = edite; if (P.liste.length < 2) return;
+  if (id === P.actif) ouvreProfil(P.liste.find(p => p.id !== id).id);
+  P.liste = P.liste.filter(p => p.id !== id); gardeProfils(); try { localStorage.removeItem(cle(id)); } catch {}
+  edite = null; vue = 'profils'; rendre();
+}
+const VISAGES = ['PFPFPFPF', 'EEEPEEEF', 'GGEGGEGG', 'VRVRPVRV', 'RRPRRRPR', 'FFFFEFFF'];
+const visage = (p, t) => vignette(el('canvas'), t, c => dessinePlanete(c, t / 2, t / 2, t * .33, VISAGES[p.image] || VISAGES[0], { vie: 0, air: 0 }));
+const garde = () => { try { localStorage.setItem(cle(P.actif), JSON.stringify(S)); } catch {} };
 const valide = s => s && typeof s.id === 'string' && Array.isArray(s.p) && s.p.length && s.p.every(p => p && /^[REPFGV]{8,12}$/.test(p.m));
 function charge(d) {
   if (!d || !Array.isArray(d.systemes)) return;
@@ -421,12 +465,36 @@ function rendre() {
         rangee('', sauve && bouton('Annuler le dernier geste', annule, 'fort'), c.chances ? bouton('Recommencer', recommence, sauve ? '' : 'fort') : null, bouton('Rentrer', conclure, sauve || c.chances ? '' : 'fort')));
     }
   } else if (vue === 'accueil') {
+    const q = el('button', { type: 'button', id: 'joueur', onclick: () => { vue = 'profils'; edite = null; rendre(); } }, visage(profil(), 32), profil().nom);
+    q.setAttribute('aria-label', `Profil ${profil().nom}, changer de profil`); $('titre').append(q);
     const nb = S.systemes.reduce((a, s) => a + s.p.length, 0);
     if (bilan) zone.append(el('h2', { textContent: bilan.plein ? `Le système ${bilan.nom} est né` : bilan.nb ? 'Un voyage écourté' : 'Pas de planète cette fois' }),
       el('p', { textContent: bilan.plein ? `Il a rejoint ta galaxie. Le prochain voyage sera le niveau ${bilan.niveau}. Tu peux poser ton téléphone.` : bilan.nb ? `${pluriel(bilan.nb, 'planète a rejoint', 'planètes ont rejoint')} ta galaxie. Termine les trois pour monter de niveau.` : 'Le niveau t’attendra. Rien n’est perdu.' }));
     else zone.append(el('h1', { textContent: 'Jardinier de planètes' }), el('p', { textContent: nb ? `${pluriel(nb, 'planète', 'planètes')} dans ta galaxie. Niveau ${niveau()}.` : 'Trois planètes nues, quelques gestes. Fais-y naître la vie, puis rentre.' }));
     zone.append(rangee('', bouton(c ? 'Reprendre le voyage' : bilan ? 'Repartir' : 'Partir en voyage', () => c ? entre() : expedition(), bilan ? '' : 'fort'),
       nb ? bouton('Voir mes systèmes', () => { visible = S.systemes.length - 1; vue = 'systeme'; rendre(); }, bilan ? 'fort' : '') : null));
+  } else if (vue === 'profils' && edite) {
+    const neuf = edite === 'nouveau', p = P.liste.find(x => x.id === edite);
+    if (efface) zone.append(el('h2', { textContent: `Supprimer ${p.nom} ?` }), el('p', { textContent: 'Sa galaxie et son niveau seront perdus pour toujours.' }),
+      rangee('', bouton('Garder', () => { efface = false; rendre(); }), bouton('Supprimer', supprimeProfil, 'fort')));
+    else {
+      const champ = el('input', { id: 'nom', type: 'text', maxLength: 16, autocomplete: 'off', value: saisie, oninput: e => { saisie = e.target.value; } });
+      const f = el('form', { onsubmit: e => { e.preventDefault(); valideProfil(); } }, el('label', { htmlFor: 'nom', textContent: neuf ? 'Quel est ton prénom ou surnom ?' : 'Nouveau nom' }), champ,
+        rangee('', bouton('Annuler', () => { edite = null; rendre(); }), Object.assign(bouton(neuf ? 'Créer' : 'Enregistrer', null, 'fort'), { type: 'submit' })));
+      if (!neuf && P.liste.length > 1) f.append(rangee('petit', bouton('Supprimer ce profil', () => { efface = true; rendre(); })));
+      zone.append(el('h2', { textContent: neuf ? 'Nouveau profil' : 'Modifier ' + p.nom }), f); champ.focus();
+    }
+  } else if (vue === 'profils') {
+    zone.append(el('h2', { textContent: 'Qui joue ?' }));
+    const l = el('ul', { id: 'profils' });
+    for (const p of P.liste) {
+      const d = p.id === P.actif ? S : lis(cle(p.id)), sy = (d?.systemes || []).filter(valide), nb = sy.reduce((a, s) => a + s.p.length, 0);
+      const b = el('button', { type: 'button', className: 'qui', onclick: () => ouvreProfil(p.id) }, visage(p, 44), el('span', {}, el('b', { textContent: p.nom }), `Niveau ${1 + sy.filter(s => s.plein).length}, ${pluriel(nb, 'planète', 'planètes')}`));
+      if (p.id === P.actif) b.setAttribute('aria-current', 'true');
+      const m = bouton('Modifier', () => { edite = p.id; saisie = p.nom; efface = false; rendre(); }, 'modif'); m.setAttribute('aria-label', 'Modifier ' + p.nom);
+      l.append(el('li', {}, b, m));
+    }
+    zone.append(l, P.liste.length < MAX_PROFILS ? rangee('', bouton('Ajouter un profil', () => { edite = 'nouveau'; saisie = ''; efface = false; rendre(); })) : '');
   } else {
     const s = S.systemes[visible];
     zone.append(el('h2', { textContent: 'Système ' + s.nom }), el('p', { textContent: `${s.p.map(p => p.nom).join(', ')}. ${s.p.reduce((a, p) => a + essorDe(p.m).nb, 0)} habitants. Niveau ${s.niveau}.` }),
@@ -521,7 +589,7 @@ function image_suivante(ms) {
   requestAnimationFrame(image_suivante); if (document.hidden || panne) return;
   try {
     const reel = ms / 1000, t = calme ? .5 : reel; cadre(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(fond, 0, 0); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (vue === 'jeu') partie(t, reel); else if (vue === 'accueil') galaxie(calme ? debut + 2 : t); else systeme(t);
+    if (vue === 'jeu') partie(t, reel); else if (vue !== 'systeme') galaxie(calme ? debut + 2 : t); else systeme(t);
   } catch (e) { panne = true; console.error(e); }
 }
 
@@ -549,26 +617,27 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); cible = cible < 0 ? 0 : (cible + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; const s = appliquer(c.monde, choisi, cible); $('voix').textContent = `Terrain ${cible + 1} sur ${n}, ${TERRAINS[c.monde[cible]][0]}. ${s === c.monde ? 'Aucun effet.' : 'Deviendra ' + TERRAINS[s[cible]][0] + '.'}`; }
   if ((e.key === 'Enter' || e.key === ' ') && cible >= 0) { e.preventDefault(); const k = cible; cible = -1; agir(k); if (S.cours && S.cours.etat === 'jeu') cible = k; }
 });
-$('maison').onclick = () => { vue = 'accueil'; bilan = null; cible = -1; rendre(); };
+$('maison').onclick = () => { vue = 'accueil'; bilan = null; edite = null; cible = -1; rendre(); };
 $('son').onclick = () => { S.son = !S.son; garde(); rendre(); note(440, 0, .3); };
 addEventListener('resize', taille);
 
 /* ---------- Sauvegarde en ligne : une fiche privée par système ---------- */
 let base = null, coin = '';
-const envoie = s => { if (base) base.doc(coin + '/' + s.id).set(JSON.parse(JSON.stringify(s))).catch(() => {}); };
+const envoie = s => { if (base && P.actif === 'p1') base.doc(coin + '/' + s.id).set(JSON.parse(JSON.stringify(s))).catch(() => {}); };
 async function synchronise() {
   try {
-    if (!window.claude?.use) return;
+    if (!window.claude?.use || P.actif !== 'p1') return; // les autres profils restent sur l'appareil
     const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return;
     const id = await user.id(); if (!id) return; coin = 'data/users/' + id; base = db;
-    const r = await db.collection(coin).get(), la = new Set(), ici = new Set(S.systemes.map(s => s.id)); let neuf = false;
+    const r = await db.collection(coin).get(); if (P.actif !== 'p1') return;
+    const la = new Set(), ici = new Set(S.systemes.map(s => s.id)); let neuf = false;
     r.docs.forEach(d => { const s = d.data(); if (!valide(s)) return; la.add(s.id); if (!ici.has(s.id)) { S.systemes.push(JSON.parse(JSON.stringify(s))); neuf = true; } });
     if (!r.metadata?.fromCache) S.systemes.forEach(s => { if (!la.has(s.id)) envoie(s); });
     if (neuf) { S.systemes.sort((a, b) => a.t - b.t); garde(); if (vue === 'accueil') rendre(); }
   } catch (e) { console.warn('Sauvegarde en ligne indisponible', e); }
 }
 function demarre(d) {
-  let local = null; try { local = JSON.parse(localStorage.getItem(CLE)); } catch {}
+  chargeProfils(); const local = lis(cle(P.actif));
   charge(local || d?.S); if (d?.vue === 'jeu' && S.cours) entre(); else rendre();
   synchronise();
 }
