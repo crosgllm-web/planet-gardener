@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Jardinier de planètes</title>
+<meta name="claude:search" content="A calm mobile puzzle game in French. The player gardens small bare planets: they pick a gesture such as comet, seeds, rain or volcano, touch the planet's rim, and terrains change until the goals are met. When a planet succeeds, animals and small villages settle on it. Three planets make one short expedition, which then joins a growing galaxy. Illustrated teal night sky with a peach control panel. Also: jeu de réflexion, planet terraforming puzzle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d3238">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--nuit:#0d3238;--clair:#fbf1e4;--sol:#f8d6bf;--encre:#15343a;--corail:#c8402a;--tuile:#fff2e6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--nuit);color:var(--clair);font:400 16px/1.4 Fredoka,"Trebuchet MS",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block}
+#ciel{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#ciel:focus-visible{outline:3px solid var(--clair);outline-offset:-6px}
+#app{position:relative;height:100%;display:flex;flex-direction:column;pointer-events:none}
+#app button{pointer-events:auto}
+header,#buts,#panneau>div{width:100%;max-width:560px;margin-inline:auto}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px 4px}
+header button{width:44px;height:44px;border:0;border-radius:50%;background:#ffffff1c;color:inherit;display:grid;place-items:center;flex:none}
+header svg{width:22px;height:22px}
+#titre{flex:1;text-align:center;font-weight:500}
+#file{display:flex;gap:6px;justify-content:center}
+#file canvas{width:30px;height:30px}
+#buts{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;padding:4px 16px;margin-block:0;list-style:none}
+#buts li{display:flex;align-items:center;gap:6px;font-size:15px;line-height:1.15}
+#buts canvas{width:44px;height:44px;flex:none}
+#buts b{font-weight:600;font-size:18px;display:block}
+#buts li{position:relative}#buts .ok b{color:#c4f08c}#buts .ok::before{content:"✓";position:absolute;left:-5px;top:-3px;width:20px;height:20px;border-radius:50%;background:#c4f08c;color:var(--encre);font:600 14px/20px sans-serif;text-align:center}
+#scene{flex:1;min-height:150px}
+#panneau{background:var(--sol);color:var(--encre);border-radius:50% 50% 0 0/26px 26px 0 0;padding:24px 16px 16px}
+h1,h2{margin:0;font-weight:600;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(32px,9vw,46px)}h2{font-size:30px}
+p{margin:6px 0 0;text-wrap:pretty}
+.centre{text-align:center}#chronique{min-height:46px}
+#regle{min-height:46px;margin:0 0 10px;text-align:center;line-height:1.3}
+#regle b{font-weight:600}
+#outils{display:flex;justify-content:center;gap:4px}
+#outils button{flex:1 1 0;max-width:76px;min-width:42px;height:76px;border:0;border-radius:16px;background:var(--tuile);color:var(--encre);font:500 13px/1 inherit;font-family:inherit;padding:6px 0 0;position:relative;transition:transform .15s,background .15s}
+#outils svg{width:34px;height:34px;display:block;margin:0 auto 5px}
+#outils button[aria-pressed=true]{background:var(--encre);color:var(--clair);transform:translateY(-6px)}
+#outils button:disabled{opacity:.32}
+#outils i{position:absolute;top:-5px;right:-2px;min-width:22px;height:22px;border-radius:11px;background:var(--corail);color:#fff;font:600 14px/22px Fredoka,sans-serif;text-align:center}
+.rang{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.rang button{min-height:48px;padding:0 20px;border-radius:24px;border:2px solid var(--encre);background:none;color:var(--encre);font:500 17px/1 inherit;font-family:inherit}
+.rang button.fort{background:var(--corail);border-color:var(--corail);color:#fff}
+.rang button:disabled{opacity:.4}
+.petit button{min-height:44px;font-size:15px;border:0;padding:0 12px;text-decoration:underline;text-underline-offset:3px}
+button{cursor:pointer}button:disabled{cursor:default}
+button:focus-visible{outline:3px solid #2b7bb9;outline-offset:2px}
+[hidden]{display:none!important}
+#voix{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:379px){#outils button{font-size:12px;letter-spacing:-.3px}}
+@media(max-height:600px){#regle{min-height:0}#outils button{height:66px}#buts canvas{width:34px;height:34px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="ciel" tabindex="0" role="application" aria-label="La planète. Flèches gauche et droite pour choisir un terrain, Entrée pour agir, chiffres pour changer de geste."></canvas>
+<div id="app">
+  <header>
+    <button id="maison" aria-label="Retour à ma galaxie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="titre"></div>
+    <button id="son" aria-label="Son"></button>
+  </header>
+  <ul id="buts"></ul>
+  <div id="scene"></div>
+  <section id="panneau"><div id="contenu"></div></section>
+</div>
+<div id="voix" aria-live="polite"></div>
+<script src="regles.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const ciel = $('ciel'), cx = ciel.getContext('2d'), scene = $('scene');
+const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI * 2, CLE = 'jardinier-de-planetes';
+
+/* ---------- Dessin ---------- */
+const SOL = { R: '#b07f8c', E: '#3c9fd0', P: '#9ccb4f', F: '#4fa35a', G: '#d8f0f7', V: '#7c5566' };
+const TEINTE = { comete: '#8fd8f5', graines: '#e9d36b', pluie: '#6db9ea', soleil: '#ffb26b', givre: '#e8fbff', volcan: '#ff6f4e', vent: '#cfe9df' };
+const rond = (c, x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
+const forme = (c, f, pts) => { c.fillStyle = f; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); };
+const dome = (c, x, y, rx, ry, f) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, rx, ry, 0, Math.PI, TAU); c.fill(); };
+
+// Décor d'un terrain, posé sur l'origine, le haut vers -y. w : demi-largeur.
+function decor(c, type, w, t, s) {
+  if (type === 'R') {
+    dome(c, -w * .35, 2, w * .34, w * .26, '#8f6374'); dome(c, -w * .42, 2, w * .22, w * .2, '#c99aa3');
+    if (s % 2) dome(c, w * .42, 2, w * .2, w * .15, '#8f6374');
+    else dome(c, w * .3, 2, w * .13, w * .12, '#c99aa3');
+  }
+  if (type === 'E') {
+    c.strokeStyle = '#d5f1fb'; c.lineWidth = Math.max(1, w * .07); c.lineCap = 'round';
+    for (const [x, y, l] of [[-.45, .22, .22], [.3, .34, .28], [-.1, .56, .2]]) {
+      const d = Math.sin(t * 1.3 + s + x * 5) * w * .1;
+      c.beginPath(); c.moveTo((x - l) * w + d, y * w); c.quadraticCurveTo(x * w + d, (y - .12) * w, (x + l) * w + d, y * w); c.stroke();
+    }
+  }
+  if (type === 'P') {
+    dome(c, -w * .2, 3, w * .62, w * .2, '#b5dc63'); dome(c, w * .45, 3, w * .45, w * .14, '#8abb42');
+    const v = Math.sin(t * 1.6 + s) * w * .04;
+    [[-.6, .3, '#fff4d6'], [-.2, .42, '#ff8f73'], [.22, .32, '#ffd75e'], [.6, .26, '#fff4d6']].forEach(([x, h, f]) => {
+      c.strokeStyle = '#5f9636'; c.lineWidth = Math.max(1, w * .05);
+      c.beginPath(); c.moveTo(x * w, 0); c.lineTo(x * w + v, -h * w); c.stroke();
+      rond(c, x * w + v, -h * w, w * .085, f);
+    });
+  }
+  if (type === 'F') {
+    const v = Math.sin(t * .9 + s) * .025;
+    [[-.62, .72, 1], [.6, .8, 0], [-.18, 1.12, 0], [.24, .92, 1]].forEach(([x, h, pointu]) => {
+      c.save(); c.translate(x * w, 2); c.rotate(v);
+      c.fillStyle = '#6b4a3a'; c.fillRect(-w * .05, -h * w * .5, w * .1, h * w * .5);
+      if (pointu) for (const [y, l] of [[.25, .27], [.52, .21]]) {
+        forme(c, '#256e50', [[-l * w, -y * h * w], [l * w, -y * h * w], [0, -(y + .48) * h * w]]);
+        forme(c, '#3c9462', [[-l * w, -y * h * w], [0, -y * h * w], [0, -(y + .48) * h * w]]);
+      } else {
+        rond(c, 0, -h * w * .7, w * .29, '#2f8453'); rond(c, -w * .07, -h * w * .76, w * .19, '#62b667');
+      }
+      c.restore();
+    });
+  }
+  if (type === 'G') for (const [x, h, l] of [[-.55, .38, .2], [.5, .45, .22], [-.05, .75, .26]]) {
+    forme(c, '#a5d5e6', [[(x - l) * w, 2], [(x - l * .6) * w, -h * w * .7], [x * w, -h * w], [(x + l) * w, -h * w * .45], [(x + l) * w, 2]]);
+    forme(c, '#f7fdff', [[(x - l) * w, 2], [(x - l * .6) * w, -h * w * .7], [x * w, -h * w], [x * w, 2]]);
+  }
+  if (type === 'V') {
+    for (let i = 0; i < 3; i++) {
+      const k = ((t * .22 + i / 3 + s * .13) % 1);
+      c.globalAlpha *= 1; const a = c.globalAlpha; c.globalAlpha = a * (1 - k) * .7;
+      rond(c, Math.sin(k * 5 + s) * w * .12, -w * (1.05 + k * .8), w * (.1 + k * .16), '#e9c9c2'); c.globalAlpha = a;
+    }
+    const mont = (f, g) => { c.fillStyle = f; c.beginPath(); c.moveTo(-w * .85, 3); c.quadraticCurveTo(-w * .3, -w * .2, -w * .2, -w); c.lineTo(g ? 0 : w * .2, -w); if (g) c.lineTo(-w * .1, 3); else c.quadraticCurveTo(w * .3, -w * .2, w * .85, 3); c.closePath(); c.fill(); };
+    mont('#5a3c50'); mont('#8d6373', 1);
+    c.fillStyle = '#ff6f4e'; c.beginPath(); c.ellipse(0, -w, w * .2, w * .07, 0, 0, TAU); c.fill();
+    forme(c, '#ff6f4e', [[-w * .06, -w], [w * .1, -w], [w * .16, -w * .5], [w * .07, -w * .3], [w * .02, -w * .6]]);
+  }
+}
+function animal(c, quoi, w, t) {
+  if (quoi === 'baleine') {
+    c.save(); c.translate(0, w * .3 + Math.sin(t * 1.2) * w * .1); c.rotate(Math.sin(t * 1.2 + 1) * .06);
+    c.fillStyle = '#1f5677'; c.beginPath(); c.moveTo(-w * .9, 0); c.bezierCurveTo(-w * .95, -w * .85, w * .35, -w * .85, w * .75, -w * .12);
+    c.quadraticCurveTo(w * .95, -w * .3, w * .85, -w * .62); c.quadraticCurveTo(w * 1.05, -w * .5, w * 1.1, -w * .5); c.quadraticCurveTo(w * 1.2, -w * .62, w * 1.38, -w * .62);
+    c.quadraticCurveTo(w * 1.3, -w * .2, w * .9, 0); c.closePath(); c.fill();
+    c.fillStyle = '#e4f3f4'; c.beginPath(); c.moveTo(-w * .9, 0); c.quadraticCurveTo(-w * .4, -w * .25, w * .3, 0); c.fill();
+    rond(c, -w * .55, -w * .3, w * .06, '#fff');
+    c.strokeStyle = '#d5f1fb'; c.lineWidth = w * .08; c.lineCap = 'round';
+    for (const d of [-1, 1]) { c.beginPath(); c.moveTo(-w * .3, -w * .72); c.quadraticCurveTo(-w * .3, -w * 1.08, -w * .3 + d * w * .24, -w * 1.02); c.stroke(); }
+    c.restore();
+  }
+  if (quoi === 'oiseaux') for (let i = 0; i < 3; i++) {
+    const x = Math.sin(t * .5 + i * .5) * w * .7 + (i - 1) * w * .35, y = -w * (1.6 + .18 * (i % 2)) + Math.sin(t + i) * w * .08, b = Math.sin(t * 6 + i) * w * .1;
+    c.strokeStyle = '#fbf1e4'; c.lineWidth = Math.max(1.5, w * .08); c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(x - w * .22, y - b - w * .08); c.quadraticCurveTo(x - w * .1, y - w * .1, x, y); c.quadraticCurveTo(x + w * .1, y - w * .1, x + w * .22, y - b - w * .08); c.stroke();
+  }
+  if (quoi === 'cerf') {
+    c.fillStyle = '#a35a34'; for (const x of [-.3, -.18, .16, .27]) c.fillRect(x * w, -w * .42, w * .07, w * .44);
+    c.beginPath(); c.ellipse(0, -w * .52, w * .38, w * .18, 0, 0, TAU); c.fill();
+    c.save(); c.translate(w * .32, -w * .6); c.rotate(Math.sin(t * .8) * .08);
+    forme(c, '#a35a34', [[-w * .12, w * .08], [w * .1, w * .08], [w * .16, -w * .36], [w * .02, -w * .36]]);
+    c.fillStyle = '#c67a4b'; c.beginPath(); c.ellipse(w * .17, -w * .36, w * .17, w * .09, .2, 0, TAU); c.fill();
+    rond(c, w * .14, -w * .39, w * .025, '#2a1a14');
+    c.strokeStyle = '#f3dcb8'; c.lineWidth = w * .05; c.lineCap = 'round';
+    for (const d of [-1, 1]) { c.beginPath(); c.moveTo(w * .08, -w * .43); c.lineTo(w * (.08 + d * .12), -w * .68); c.lineTo(w * (.08 + d * .1), -w * .85); c.moveTo(w * (.08 + d * .12), -w * .66); c.lineTo(w * (.08 + d * .27), -w * .78); c.stroke(); }
+    c.restore();
+  }
+  if (quoi === 'manchot') {
+    c.save(); c.translate(0, 2); c.rotate(Math.sin(t * 2) * .07);
+    c.fillStyle = '#f0923e'; c.beginPath(); c.ellipse(0, -w * .03, w * .24, w * .06, 0, 0, TAU); c.fill();
+    c.fillStyle = '#1b3b4a'; c.beginPath(); c.ellipse(0, -w * .47, w * .29, w * .46, 0, 0, TAU); c.fill();
+    c.fillStyle = '#fbf6ea'; c.beginPath(); c.ellipse(w * .05, -w * .38, w * .19, w * .33, 0, 0, TAU); c.fill();
+    rond(c, w * .08, -w * .72, w * .035, '#fbf6ea'); forme(c, '#f0923e', [[w * .17, -w * .75], [w * .4, -w * .67], [w * .17, -w * .62]]);
+    c.restore();
+  }
+}
+// L'essor : une fois la planète réussie, ses habitants s'installent de proche en proche.
+const PEUPLE = { P: [120, 'Un village s’installe dans la prairie.'], F: [80, 'Des cabanes s’éclairent dans la forêt.'], E: [60, 'Des voiliers prennent la mer.'], G: [40, 'Des igloos se dressent sur la glace.'], V: [50, 'Un observatoire veille près du volcan.'] };
+const ARRIVEE = { baleine: 'Une baleine remonte à la surface.', oiseaux: 'Des oiseaux tournent au-dessus des arbres.', cerf: 'Un cerf sort du bois.', manchot: 'Un manchot plonge, puis revient.' };
+const essors = new Map();
+function essorDe(monde) {
+  if (essors.has(monde)) return essors.get(monde);
+  const n = monde.length, betes = Object.keys(VIE).filter(v => habitat(monde, v) >= 0), pris = betes.filter(v => v !== 'oiseaux').map(v => habitat(monde, v));
+  const lieux = [...monde].map((_, i) => i).filter(i => PEUPLE[monde[i]]), berceau = Math.max(0, ['P', 'F', 'E', 'G', 'V'].map(x => monde.indexOf(x)).find(i => i >= 0) ?? 0);
+  const loin = i => Math.min((i - berceau + n) % n, (berceau - i + n) % n); lieux.sort((a, b) => loin(a) - loin(b));
+  const sortes = new Set(lieux.map(i => monde[i])).size;
+  const nb = Math.round((lieux.reduce((a, i) => a + PEUPLE[monde[i]][0], 0) + betes.length * 60) * (1 + .25 * (sortes - 1)));
+  const e = { betes, lieux, pris, sortes, nb, etapes: betes.length + lieux.length }; essors.set(monde, e); return e;
+}
+function maison(c, x, h, w, mur, toit) {
+  c.fillStyle = mur; c.fillRect((x - .14) * w, -h * w, w * .28, h * w + 2);
+  forme(c, toit, [[(x - .21) * w, -h * w], [(x + .21) * w, -h * w], [x * w, -(h + .24) * w]]);
+  c.fillStyle = '#ffd568'; c.fillRect((x - .05) * w, -h * w * .72, w * .1, w * .11);
+}
+function habitants(c, type, w, t, s) {
+  if (type === 'P') {
+    maison(c, -.42, .26, w, '#fbe9d2', '#d9573c'); maison(c, -.06, .36, w, '#f3d3b4', '#b8432f');
+    forme(c, '#fbf1e4', [[w * .34, 2], [w * .66, 2], [w * .58, -w * .66], [w * .42, -w * .66]]); dome(c, w * .5, -w * .64, w * .1, w * .11, '#d9573c');
+    c.save(); c.translate(w * .5, -w * .66); c.rotate(t * .9 + s); c.fillStyle = '#fff6e8';
+    for (let k = 0; k < 4; k++) { c.rotate(Math.PI / 2); c.fillRect(-w * .02, 0, w * .11, w * .4); } c.restore();
+  }
+  if (type === 'F') { maison(c, -.36, .3, w, '#a8683f', '#5b3527'); maison(c, .3, .24, w, '#bb7a4c', '#5b3527');
+    for (let i = 0; i < 4; i++) rond(c, (-.24 + i * .14) * w, -w * (.3 - .05 * Math.sin(i * Math.PI / 3)), w * .035, '#ffd568'); }
+  if (type === 'E') {
+    c.save(); c.translate(Math.sin(t * .4 + s) * w * .3, w * .06); c.rotate(Math.sin(t * 1.2 + s) * .08);
+    forme(c, '#8a4b34', [[-w * .3, -w * .1], [w * .34, -w * .1], [w * .2, w * .1], [-w * .2, w * .1]]);
+    forme(c, '#fff6e8', [[w * .04, -w * .15], [w * .04, -w * .78], [w * .36, -w * .15]]); forme(c, '#ff8f73', [[-w * .02, -w * .15], [-w * .02, -w * .66], [-w * .25, -w * .15]]); c.restore();
+  }
+  if (type === 'G') for (const [x, z] of [[-.3, .27], [.32, .2]]) {
+    dome(c, x * w, 3, z * w * 1.12, z * w * 1.12, '#8fc4d9'); dome(c, x * w, 3, z * w, z * w, '#ffffff'); dome(c, x * w, 3, z * w * .42, z * w * .55, '#ffb95e');
+  }
+  if (type === 'V') { c.fillStyle = '#fbe9d2'; c.fillRect(-w * .82, -w * .3, w * .32, w * .32 + 2); dome(c, -w * .66, -w * .28, w * .2, w * .2, '#4c9a8c'); rond(c, -w * .66, -w * .14, w * .05, '#ffd568');
+    c.save(); c.translate(-w * .66, -w * .4); c.rotate(-.5 + Math.sin(t * .3) * .3); c.fillStyle = '#fbf1e4'; c.fillRect(-w * .04, -w * .24, w * .08, w * .24); c.restore(); }
+}
+const ressort = x => x >= 1 ? 1 : 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
+
+function dessinePlanete(c, x, y, R, monde, o = {}) {
+  const n = monde.length, pas = TAU / n, w = R * Math.sin(pas / 2), t = o.t || 0, pousse = o.pousse || (() => 1);
+  if (o.anneau) anneau(c, x, y, R, Math.PI, TAU);
+  c.save(); c.translate(x, y);
+  if (o.air !== 0) { const g = c.createRadialGradient(0, 0, R * .95, 0, 0, R * 1.4); g.addColorStop(0, 'rgba(173,232,220,.34)'); g.addColorStop(1, 'rgba(173,232,220,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 1.4, 0, TAU); c.fill(); }
+  c.rotate(o.rot || 0);
+  for (let i = 0; i < n; i++) { // les décors derrière le sol
+    c.save(); c.rotate(i * pas); c.translate(0, -R * (monde[i] === 'E' ? .965 : .99));
+    if (monde[i] !== 'E') { const k = ressort(pousse(i)); c.scale(Math.max(.01, k), Math.max(.01, k)); c.globalAlpha = o.alpha ? o.alpha(i) : 1; decor(c, monde[i], w, t, i); }
+    c.restore();
+  }
+  rond(c, 0, 0, R * .97, '#94647a');
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i - .5) * pas, haut = monde[i] === 'E' ? .965 : 1;
+    c.fillStyle = SOL[monde[i]]; c.beginPath(); c.arc(0, 0, R * haut, a - .006, a + pas + .006);
+    const bas = monde[i] === 'E' ? .7 : .84;
+    for (let k = 6; k >= 0; k--) { const b = a + pas * k / 6, r = R * (bas + (k % 6 ? .035 * Math.sin(k * 2.1 + i * 1.7) : .03)); c.lineTo(Math.cos(b) * r, Math.sin(b) * r); }
+    c.closePath(); c.fill();
+    if (monde[i] === 'E') { c.save(); c.rotate(i * pas); c.translate(0, -R * .965); decor(c, 'E', w, t, i); c.restore(); }
+  }
+  c.rotate(-(o.rot || 0));
+  // cœur et ombre, la lumière vient d'en haut à gauche
+  rond(c, 0, 0, R * .6, '#a87286'); rond(c, -R * .04, -R * .04, R * .4, '#d98f82'); rond(c, -R * .07, -R * .07, R * .2, '#ffc08a');
+  c.save(); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.clip(); c.fillStyle = 'rgba(20,28,52,.27)'; c.beginPath(); c.rect(-R * 2, -R * 2, R * 4, R * 4); c.arc(-R * .26, -R * .26, R * 1.12, 0, TAU, true); c.fill(); c.restore();
+  c.rotate(o.rot || 0);
+  const es = o.essor ? essorDe(monde) : null, pousseVie = k => ressort(Math.max(0, Math.min(1, o.essor * (es.etapes + .5) - k)));
+  if (es) es.lieux.forEach((i, j) => {
+    const k = pousseVie(es.betes.length + j); if (k <= .01 || es.pris.includes(i)) return;
+    c.save(); c.rotate(i * pas); c.translate(0, -R * (monde[i] === 'E' ? .965 : 1)); c.scale(k, k); habitants(c, monde[i], w, t, i); c.restore();
+  });
+  if (o.vie !== 0) for (const v in VIE) {
+    const i = habitat(monde, v); if (i < 0) continue;
+    c.save(); c.rotate(i * pas); c.translate(0, -R * (v === 'baleine' ? .965 : 1)); animal(c, v, w * (v === 'manchot' || v === 'cerf' ? .85 : .9), t); c.restore();
+  }
+  c.restore();
+  if (o.anneau) anneau(c, x, y, R, 0, Math.PI);
+}
+function anneau(c, x, y, R, a, b) {
+  c.save(); c.translate(x, y); c.rotate(-.28);
+  for (const [r, l, f] of [[1.28, .07, '#ffd9a8'], [1.4, .035, '#e8a68c']]) { c.strokeStyle = f; c.lineWidth = R * l; c.beginPath(); c.ellipse(0, 0, R * r, R * r * .24, 0, a, b); c.stroke(); }
+  c.restore();
+}
+function vignette(toile, taille, peindre) {
+  toile.width = toile.height = taille * 3; const c = toile.getContext('2d'); c.scale(3, 3); peindre(c); return toile;
+}
+const imageBut = q => vignette(document.createElement('canvas'), 44, c => {
+  c.beginPath(); c.arc(22, 22, 22, 0, TAU); c.clip(); c.fillStyle = '#1d565b'; c.fillRect(0, 0, 44, 44);
+  const sol = { baleine: 'E', oiseaux: 'F', cerf: 'P', manchot: 'G' }[q] || q;
+  c.fillStyle = SOL[sol]; c.fillRect(0, q === 'E' ? 18 : 31, 44, 30);
+  c.translate(22, q === 'E' ? 19 : 31);
+  if (VIE[q]) { if (q === 'oiseaux') { decor(c, 'F', 14, 0, 0); c.translate(0, 3); animal(c, q, 15, .5); } else animal(c, q, q === 'baleine' ? 14 : 22, 0); }
+  else decor(c, q, q === 'V' ? 21 : 19, .3, 1);
+});
+
+/* ---------- Icônes ---------- */
+const ICONES = {
+  comete: '<path d="M30 4 15 15l6 6z" fill="#8fd0e8"/><path d="M22 3 11 15l4 4zM33 13 19 23l-4-4z" fill="#bfe6f2"/><circle cx="12" cy="22" r="8" fill="#3c9fd0"/><circle cx="10" cy="20" r="3" fill="#d5f1fb"/>',
+  graines: '<path d="M17 31V16" stroke="#5f9636" stroke-width="3" stroke-linecap="round"/><path d="M17 18C8 19 5 13 5 7c8 0 12 4 12 11z" fill="#9ccb4f"/><path d="M17 15c0-7 5-10 12-10 0 7-4 11-12 10z" fill="#6ea93b"/><path d="M8 31q9-7 18 0z" fill="#a35a34"/>',
+  pluie: '<path d="M9 19a6 6 0 0 1 0-12 9 9 0 0 1 16-1 6.500 6.500 0 0 1 0 13z" fill="#9db9c4"/><path d="M10 23l-2 6M18 23l-2 8M26 23l-2 6" stroke="#3c9fd0" stroke-width="3" stroke-linecap="round"/>',
+  soleil: '<g stroke="#e8743c" stroke-width="3" stroke-linecap="round"><path d="M17 2v4M17 28v4M2 17h4M28 17h4M6.400 6.400l2.800 2.800M24.800 24.800l2.800 2.800M6.400 27.600l2.800-2.800M24.800 9.200l2.800-2.800"/></g><circle cx="17" cy="17" r="8" fill="#ffb03b"/>',
+  givre: '<g stroke="#4fa9c9" stroke-width="3" stroke-linecap="round" fill="none"><path d="M17 3v28M5 10l24 14M29 10 5 24M13 5l4 4 4-4M13 29l4-4 4 4"/></g>',
+  volcan: '<path d="M13 10h8l10 21H3z" fill="#7c5566"/><path d="M13 10h8l3 7-4 6-3-6-3 3-3-5z" fill="#f2603c"/><circle cx="15" cy="5" r="2.500" fill="#f2603c"/><circle cx="21" cy="4" r="1.800" fill="#f2a03c"/>',
+  vent: '<g stroke="#4c9a8c" stroke-width="3" stroke-linecap="round" fill="none"><path d="M3 13h17a5 5 0 1 0-5-5M3 19h24a4 4 0 1 1-4 5M3 25h11"/></g>',
+};
+const svg = g => `<svg viewBox="0 0 34 34" aria-hidden="true">${ICONES[g]}</svg>`;
+
+/* ---------- Son ---------- */
+let audio;
+function note(f, quand = 0, duree = .5, vol = .07) {
+  if (!S.son) return;
+  try {
+    audio ??= new AudioContext(); if (audio.state === 'suspended') audio.resume().catch(() => {});
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + quand;
+    o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + duree);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + duree);
+  } catch {}
+}
+const GAMME = { comete: 220, graines: 330, pluie: 392, soleil: 440, givre: 587, volcan: 147, vent: 294 };
+const vibre = d => { try { navigator.vibrate?.(d); } catch {} };
+
+/* ---------- État ---------- */
+let S = { systemes: [], cours: null, son: true };
+let vue = 'accueil', choisi = null, cible = -1, visible = -1, message = '', bilan = null, tourne = 0;
+let nait = [], eclats = [], debut = performance.now() / 1000;
+const niveau = () => 1 + S.systemes.filter(s => s.plein).length;
+const garde = () => { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch {} };
+const valide = s => s && typeof s.id === 'string' && Array.isArray(s.p) && s.p.length && s.p.every(p => p && /^[REPFGV]{8,12}$/.test(p.m));
+function charge(d) {
+  if (!d || !Array.isArray(d.systemes)) return;
+  S = { systemes: d.systemes.filter(valide), cours: d.cours && d.cours.monde ? d.cours : null, son: d.son !== false };
+}
+const nomme = r => { const p = a => a[Math.floor(r() * a.length)]; return p(['Ve', 'Lu', 'Or', 'Ta', 'Mi', 'So', 'Né', 'Ka', 'El', 'Bru', 'Io', 'Pa', 'Sy', 'Do']) + p(['lo', 'mi', 'ra', 'né', 'du', 'ly', 'sa', 'vo', 'ri', 'the']) + p(['ne', 'ra', 'lis', 'a', 'on', 'mède', 'ria', 'sse', 'nn', 'lia']); };
+
+function prepare(niv, rang) {
+  if (niv === 1 && rang === 0) return { depart: 'RRRRRRRR', main: ['comete', 'graines'], buts: [{ quoi: 'P', n: 2 }], nouveau: null };
+  return planete(niv, rang, Math.floor(Math.random() * 2 ** 32));
+}
+function posePlanete(p, rang) {
+  const c = S.cours;
+  Object.assign(c, { rang, depart: p.depart, monde: p.depart, tout: p.main, main: p.main.slice(), buts: p.buts, nouveau: p.nouveau, avant: null, annule: false, etat: 'jeu' });
+  entre();
+}
+function entre() {
+  vue = 'jeu'; bilan = null; recit = -1; message = ''; visible = -1; cible = -1; eclats = []; tourne = 0;
+  const t = performance.now() / 1000; nait = [...S.cours.monde].map((_, i) => t + i * .04);
+  choisi = S.cours.nouveau && S.cours.main.includes(S.cours.nouveau) ? S.cours.nouveau : S.cours.main[0];
+  garde(); rendre();
+}
+function expedition() {
+  const niv = niveau();
+  S.cours = { niveau: niv, chances: 2, faites: [], nom: nomme(Math.random) };
+  posePlanete(prepare(niv, 0), 0);
+}
+function agir(i) {
+  const c = S.cours; if (vue !== 'jeu' || c.etat !== 'jeu' || !choisi) return;
+  const suite = appliquer(c.monde, choisi, i);
+  if (suite === c.monde) { message = 'Rien ne changerait ici. Essaie un autre terrain.'; note(130, 0, .2); rendre(); return; }
+  c.avant = { monde: c.monde, main: c.main.slice(), geste: choisi };
+  const t = performance.now() / 1000, chute = calme ? 0 : .38;
+  [...suite].forEach((x, k) => { if (x !== c.monde[k]) nait[k] = t + chute; });
+  eclats.push({ geste: choisi, i, t, avant: c.monde });
+  note(GAMME[choisi]); note(GAMME[choisi] * 1.5, .38, .6); vibre(12);
+  c.monde = suite; c.main.splice(c.main.indexOf(choisi), 1); message = '';
+  if (reussi(c.monde, c.buts)) return gagne();
+  if (!coups(c.monde, c.main).length) { c.etat = 'rate'; choisi = null; note(196, .5, .8); note(165, .75, 1); }
+  else if (!c.main.includes(choisi)) choisi = c.main.find(g => coups(c.monde, [g]).length);
+  garde(); rendre();
+}
+function gagne() {
+  const c = S.cours; c.etat = 'gagne'; recit = -1; choisi = null; cible = -1; visible = -1;
+  const p = { m: c.monde, nom: nomme(Math.random), a: c.main.length ? 1 : 0 }; c.faites.push(p);
+  tourne = performance.now() / 1000 + .5;
+  [262, 330, 392, 523, 659].forEach((f, k) => note(f, .4 + k * .13, 1.1)); vibre([20, 60, 30]);
+  garde(); rendre();
+  if (c.rang < 2) setTimeout(() => { if (S.cours === c && c.etat === 'gagne' && !c.suivante) { c.suivante = prepare(c.niveau, c.rang + 1); garde(); } }, 1900);
+}
+function suivante() {
+  const c = S.cours;
+  if (c.rang === 2) return conclure();
+  const p = c.suivante || prepare(c.niveau, c.rang + 1); delete c.suivante; posePlanete(p, c.rang + 1);
+}
+function recommence() { const c = S.cours; if (c.chances < 1) return; c.chances--; posePlanete({ depart: c.depart, main: c.tout, buts: c.buts, nouveau: c.nouveau }, c.rang); }
+function annule() {
+  const c = S.cours; if (!c.avant || c.annule) return;
+  c.monde = c.avant.monde; c.main = c.avant.main; choisi = c.avant.geste; c.avant = null; c.annule = true; c.etat = 'jeu'; message = ''; eclats = [];
+  nait = nait.map(() => 0); garde(); rendre();
+}
+function conclure() {
+  const c = S.cours, plein = c.faites.length === 3, s = { id: 's' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), t: Date.now(), nom: c.nom, niveau: c.niveau, plein, p: c.faites };
+  S.cours = null; if (c.faites.length) { S.systemes.push(s); envoie(s); }
+  bilan = { plein, nb: c.faites.length, nom: c.nom, niveau: niveau() }; vue = 'accueil'; debut = performance.now() / 1000; garde(); rendre();
+}
+
+/* ---------- Interface ---------- */
+const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
+const bouton = (texte, clic, cls = '', off = false) => el('button', { type: 'button', textContent: texte, onclick: clic, className: cls, disabled: off });
+const rangee = (cls, ...b) => el('div', { className: 'rang ' + cls }, ...b.filter(Boolean));
+const pluriel = (n, a, b) => `${n} ${n > 1 ? b : a}`;
+function rendre() {
+  const c = S.cours, zone = $('contenu'), jeu = vue === 'jeu';
+  const vieux = document.activeElement?.dataset?.geste;
+  $('maison').style.visibility = vue === 'accueil' ? 'hidden' : 'visible';
+  $('son').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/>${S.son ? '<path d="M17 9q2 3 0 6M19.500 6.500q4 5.500 0 11"/>' : '<path d="M17 9l5 6M22 9l-5 6"/>'}</svg>`;
+  $('son').setAttribute('aria-label', S.son ? 'Couper le son' : 'Activer le son');
+  $('titre').replaceChildren(); $('buts').replaceChildren(); $('buts').hidden = !jeu; zone.replaceChildren(); zone.className = jeu && c.etat === 'jeu' ? '' : 'centre';
+  if (jeu) {
+    const file = el('div', { id: 'file' });
+    for (let i = 0; i < 3; i++) file.append(vignette(el('canvas'), 30, x => {
+      const p = c.faites[i];
+      if (p) return dessinePlanete(x, 15, 15, 10, p.m, { vie: 0, air: 0 });
+      x.strokeStyle = '#fbf1e4'; x.lineWidth = 1.5; if (i !== c.rang) { x.globalAlpha = .6; x.setLineDash([3, 3]); } x.beginPath(); x.arc(15, 15, 9, 0, TAU); x.stroke();
+      if (i === c.rang) rond(x, 15, 15, 4.5, '#ff8f73');
+    }));
+    file.setAttribute('role', 'img'); file.setAttribute('aria-label', `Planète ${c.rang + 1} sur 3`); $('titre').append(file);
+    for (const b of c.buts) {
+      const a = compte(c.monde, b), ok = a >= b.n;
+      $('buts').append(el('li', { className: ok ? 'ok' : '' }, imageBut(b.quoi), el('span', {},
+        el('b', { textContent: VIE[b.quoi] ? VIE[b.quoi].nom[0].toUpperCase() + VIE[b.quoi].nom.slice(1) : `${Math.min(a, b.n)} sur ${b.n}` }), VIE[b.quoi] ? VIE[b.quoi].regle : TERRAINS[b.quoi][b.n > 1 ? 1 : 0])));
+    }
+    if (c.etat === 'jeu') {
+      const r = el('p', { id: 'regle' });
+      if (message) r.textContent = message;
+      else r.append(el('b', { textContent: (c.nouveau === choisi ? 'Nouveau geste : ' : '') + GESTES[choisi].nom + '. ' }), GESTES[choisi].texte);
+      const o = el('div', { id: 'outils' });
+      ORDRE.filter(g => c.tout.includes(g)).forEach(g => {
+        const nb = c.main.filter(x => x === g).length, b = el('button', { type: 'button', disabled: !nb, onclick: () => { choisi = g; message = ''; note(GAMME[g], 0, .25, .04); rendre(); } });
+        b.innerHTML = svg(g); b.append(GESTES[g].nom); if (nb > 1) b.append(el('i', { textContent: nb }));
+        b.dataset.geste = g; b.setAttribute('aria-pressed', g === choisi); b.setAttribute('aria-label', `${GESTES[g].nom}, ${nb} restant${nb > 1 ? 's' : ''}`); o.append(b);
+        if (vieux === g) queueMicrotask(() => b.focus({ preventScroll: true }));
+      });
+      zone.append(r, o, rangee('petit',
+        bouton(c.annule ? 'Retour déjà utilisé' : 'Annuler un geste', annule, '', !c.avant || c.annule),
+        bouton(`Recommencer (${c.chances})`, recommence, '', !c.chances || !c.avant && c.monde === c.depart)));
+    } else if (c.etat === 'gagne') {
+      const p = c.faites[c.faites.length - 1];
+      zone.append(el('h2', { textContent: p.nom + ' est vivante' }), el('p', { id: 'chronique' }),
+        rangee('', bouton(c.rang < 2 ? 'Planète suivante' : 'Rentrer', suivante, 'fort')));
+    } else {
+      const sauve = c.avant && !c.annule;
+      zone.append(el('h2', { textContent: 'Plus aucun geste utile' }), el('p', { textContent: c.chances ? `Il te reste ${pluriel(c.chances, 'nouvelle chance', 'nouvelles chances')} pour ce voyage.` : sauve ? 'Tu peux encore reprendre ton dernier geste.' : 'Le voyage s’arrête ici. Ce que tu as fait pousser reste à toi.' }),
+        rangee('', sauve && bouton('Annuler le dernier geste', annule, 'fort'), c.chances ? bouton('Recommencer', recommence, sauve ? '' : 'fort') : null, bouton('Rentrer', conclure, sauve || c.chances ? '' : 'fort')));
+    }
+  } else if (vue === 'accueil') {
+    const nb = S.systemes.reduce((a, s) => a + s.p.length, 0);
+    if (bilan) zone.append(el('h2', { textContent: bilan.plein ? `Le système ${bilan.nom} est né` : bilan.nb ? 'Un voyage écourté' : 'Pas de planète cette fois' }),
+      el('p', { textContent: bilan.plein ? `Il a rejoint ta galaxie. Le prochain voyage sera le niveau ${bilan.niveau}. Tu peux poser ton téléphone.` : bilan.nb ? `${pluriel(bilan.nb, 'planète a rejoint', 'planètes ont rejoint')} ta galaxie. Termine les trois pour monter de niveau.` : 'Le niveau t’attendra. Rien n’est perdu.' }));
+    else zone.append(el('h1', { textContent: 'Jardinier de planètes' }), el('p', { textContent: nb ? `${pluriel(nb, 'planète', 'planètes')} dans ta galaxie. Niveau ${niveau()}.` : 'Trois planètes nues, quelques gestes. Fais-y naître la vie, puis rentre.' }));
+    zone.append(rangee('', bouton(c ? 'Reprendre le voyage' : bilan ? 'Repartir' : 'Partir en voyage', () => c ? entre() : expedition(), bilan ? '' : 'fort'),
+      nb ? bouton('Voir mes systèmes', () => { visible = S.systemes.length - 1; vue = 'systeme'; rendre(); }, bilan ? 'fort' : '') : null));
+  } else {
+    const s = S.systemes[visible];
+    zone.append(el('h2', { textContent: 'Système ' + s.nom }), el('p', { textContent: `${s.p.map(p => p.nom).join(', ')}. ${s.p.reduce((a, p) => a + essorDe(p.m).nb, 0)} habitants. Niveau ${s.niveau}.` }),
+      rangee('', bouton('Précédent', () => { visible--; rendre(); }, '', visible < 1), bouton('Suivant', () => { visible++; rendre(); }, '', visible >= S.systemes.length - 1)));
+  }
+}
+
+/* ---------- Scène ---------- */
+let L = 0, H = 0, dpr = 1, fond, G = { x: 0, y: 0, R: 100 };
+function taille() {
+  L = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1); ciel.width = L * dpr; ciel.height = H * dpr;
+  fond = document.createElement('canvas'); fond.width = ciel.width; fond.height = ciel.height; const c = fond.getContext('2d'); c.scale(dpr, dpr);
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0a262d'); g.addColorStop(1, '#23696a'); c.fillStyle = g; c.fillRect(0, 0, L, H);
+  const r = hasard(7); // bandes de nuées, grande lune pâle, étoiles
+  c.fillStyle = 'rgba(255,255,255,.028)'; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(0, H * (.3 + k * .14)); c.bezierCurveTo(L * .3, H * (.1 + k * .16), L * .6, H * (.5 + k * .1), L, H * (.2 + k * .15)); c.lineTo(L, H); c.lineTo(0, H); c.fill(); }
+  rond(c, L * .9, H * .2, Math.min(70, L * .13), '#2c6a6d'); rond(c, L * .9 + 12, H * .2 + 10, Math.min(58, L * .108), '#205a5f');
+  for (let k = 0; k < L * H / 3800; k++) { c.globalAlpha = .25 + r() * .7; rond(c, r() * L, r() * H, .5 + r() * r() * 1.7, k % 9 ? '#fbf1e4' : '#ffb59e'); }
+}
+function cadre() {
+  const b = scene.getBoundingClientRect(); G.x = b.left + b.width / 2; G.y = b.top + b.height / 2 + 4; G.R = Math.max(48, Math.min(b.width * .345, b.height * .355, 210)); G.b = b;
+}
+const cache = new Map();
+function image(p, R) { // planète figée, pour la galaxie
+  const k = p.m + (p.a || 0) + R; if (cache.has(k)) return cache.get(k);
+  const o = document.createElement('canvas'), t = Math.ceil(R * 4 * dpr); o.width = o.height = t; const c = o.getContext('2d'); c.scale(dpr, dpr);
+  dessinePlanete(c, R * 2, R * 2, R, p.m, { anneau: p.a, vie: 0 }); if (cache.size > 900) cache.clear(); cache.set(k, o); return o;
+}
+let places = [];
+function galaxie(t) {
+  const n = S.systemes.length, b = G.b, demi = Math.min(b.width, 620) / 2 - 24, haut = b.height / 2 - 24;
+  if (!n) return dessinePlanete(cx, G.x, G.y, G.R, 'PFFFREEEVGPP', { essor: 1, t, rot: t * .06 });
+  const pas = Math.min(74, Math.sqrt(demi * haut / n) * .98), rp = Math.max(4, Math.round(pas * .13)); places = [];
+  const et = Math.min(1.5, demi / haut);
+  S.systemes.forEach((s, i) => {
+    const k = n - 1 - i, a = k * 2.39996 + t * .008, r = pas * Math.sqrt(k) * .92, x = G.x + Math.cos(a) * r * Math.sqrt(et), y = G.y + Math.sin(a) * r / Math.sqrt(et);
+    places.push([x, y, i]); const neuf = bilan && bilan.nb && i === n - 1 ? Math.max(0, Math.min(1, (t - debut) * 1.2)) : 1;
+    rond(cx, x, y, pas * .11 * neuf, s.plein ? '#ff8f73' : '#c9a79d'); rond(cx, x - pas * .025, y - pas * .025, pas * .055 * neuf, '#ffd9a8');
+    s.p.forEach((p, j) => { const o = pas * (.26 + j * .1) * neuf, q = i + j * 2.1 + t * .12, im = image(p, rp); cx.strokeStyle = 'rgba(251,241,228,.13)'; cx.lineWidth = 1; cx.beginPath(); cx.arc(x, y, o, 0, TAU); cx.stroke(); cx.drawImage(im, x + Math.cos(q) * o - rp * 2, y + Math.sin(q) * o - rp * 2, rp * 4, rp * 4); });
+  });
+}
+function systeme(t) {
+  const s = S.systemes[visible], b = G.b, l = Math.min(b.width, 620), R = Math.min(l * .15, b.height * .17), n = s.p.length;
+  rond(cx, G.x, G.y, R * .5, '#ff8f73'); rond(cx, G.x - R * .1, G.y - R * .1, R * .3, '#ffd9a8');
+  const ox = l / 2 - R * 1.75, oy = Math.max(R * 1.3, b.height / 2 - R * 1.6);
+  cx.strokeStyle = 'rgba(251,241,228,.2)'; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(G.x, G.y, ox, oy, 0, 0, TAU); cx.stroke();
+  s.p.forEach((p, i) => { const a = -Math.PI / 2 + i * TAU / n + t * .05; dessinePlanete(cx, G.x + Math.cos(a) * ox, G.y + Math.sin(a) * oy, R, p.m, { t, rot: t * .1, essor: 1, anneau: p.a }); });
+}
+function effet(e, t) {
+  const k = (t - e.t) / .75; if (k > 1 || calme) return false;
+  const n = S.cours.monde.length, pas = TAU / n, R = G.R, q = Math.min(1, k * 2);
+  cx.save(); cx.translate(G.x, G.y); cx.rotate(e.i * pas); cx.fillStyle = TEINTE[e.geste];
+  if (e.geste === 'comete') { if (q < 1) { const x = R * .7 * (1 - q), y = -R - R * .9 * (1 - q); cx.globalAlpha = .45; forme(cx, TEINTE.comete, [[x - 7, y - 4], [x + 7, y + 4], [x + R * .42, y - R * .55]]); cx.globalAlpha = 1; rond(cx, x, y, 9, '#e8fbff'); } }
+  else if (e.geste === 'soleil') { cx.globalAlpha = Math.sin(k * Math.PI) * .5; forme(cx, '#ffd08a', [[-R * .12, -R * 2.2], [R * .12, -R * 2.2], [R * Math.sin(pas * 1.5), -R * .85], [-R * Math.sin(pas * 1.5), -R * .85]]); }
+  else if (e.geste === 'vent') { cx.strokeStyle = TEINTE.vent; cx.lineWidth = 3; cx.lineCap = 'round'; cx.globalAlpha = Math.sin(k * Math.PI); for (let j = 0; j < 3; j++) { const a = -Math.PI / 2 - pas * .5 + k * pas * 1.3 + j * .06; cx.beginPath(); cx.arc(0, 0, R * (1.12 + j * .09), a, a + pas * .7); cx.stroke(); } }
+  else if (e.geste === 'volcan') { cx.globalAlpha = 1 - k; for (let j = 0; j < 12; j++) { const a = (j / 11 - .5) * 2, v = k * R * (.5 + (j % 3) * .15); rond(cx, Math.sin(a) * v, -R - Math.cos(a) * v * 1.4 + k * k * R * .5, 4, j % 2 ? '#ff6f4e' : '#ffc08a'); } }
+  else for (let j = 0; j < 18; j++) { const d = (j * .37) % .5, z = Math.max(0, Math.min(1, (k - d * .6) * 1.9)); if (z <= 0 || z >= 1) continue; cx.save(); cx.rotate(((j * .618) % 1 - .5) * pas * 2.7); const y = -R * (1.75 - .75 * z); if (e.geste === 'pluie') cx.fillRect(-1.2, y, 2.6, 11); else rond(cx, Math.sin(z * 6 + j) * 3, y, e.geste === 'givre' ? 3 : 3.4, TEINTE[e.geste]); cx.restore(); }
+  cx.restore(); return true;
+}
+function partie(t, reel) {
+  const c = S.cours, base = c.monde; let monde = base, change = [];
+  if (cible >= 0 && choisi && c.etat === 'jeu') { monde = appliquer(base, choisi, cible); change = [...monde].map((x, i) => x !== base[i]); }
+  let rot = 0; if (c.etat === 'gagne' && tourne && !calme) { const k = Math.max(0, Math.min(1, (reel - tourne) / 1.8)); rot = TAU * (k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2) + Math.max(0, reel - tourne - 1.8) * .08; }
+  // pendant la chute, l'ancien terrain reste visible
+  const e = eclats[eclats.length - 1]; if (e && !calme && reel < e.t + .38 && cible < 0) monde = e.avant;
+  const p = c.faites[c.faites.length - 1];
+  let essor = 0;
+  if (c.etat === 'gagne') { essor = tourne ? Math.max(0, Math.min(1, (reel - tourne - (calme ? 0 : 1.5)) / DUREE)) : 1; raconte(essor); }
+  dessinePlanete(cx, G.x, G.y, G.R, monde, { essor, t, rot, anneau: c.etat === 'gagne' && p.a, pousse: i => calme || monde !== base ? 1 : Math.max(0, Math.min(1, (reel - (nait[i] || 0)) / .5)), alpha: i => change[i] ? .8 + .2 * Math.sin(t * 7) : 1 });
+  if (cible >= 0 && c.etat === 'jeu') {
+    const pas = TAU / base.length, trois = ['graines', 'pluie', 'soleil', 'givre', 'volcan'].includes(choisi), util = change.some(Boolean);
+    cx.lineCap = 'round'; cx.lineWidth = 4;
+    const arc = (i, f) => { const a = -Math.PI / 2 + i * pas; cx.strokeStyle = f; cx.beginPath(); cx.arc(G.x, G.y, G.R * .76, a - pas * .4, a + pas * .4); cx.stroke(); };
+    if (trois) { arc(cible - 1, change[(cible + base.length - 1) % base.length] ? '#fff' : '#ffffff55'); arc(cible + 1, change[(cible + 1) % base.length] ? '#fff' : '#ffffff55'); }
+    if (choisi === 'vent') arc(cible + 1, util ? '#fff' : '#ffffff55');
+    arc(cible, util ? '#ffe08a' : '#ffffff55');
+  }
+  eclats = eclats.filter(e => effet(e, reel));
+}
+// La chronique suit l'essor à l'écran, puis donne le nombre d'habitants
+const DUREE = 7; let recit = -1;
+function raconte(k) {
+  const m = S.cours.monde, e = essorDe(m), z = $('chronique'); if (!z) return;
+  const pas = k >= 1 ? 99 : Math.floor(k * (e.etapes + .5)); if (pas === recit && z.textContent) return;
+  if (pas !== recit && k > 0 && k < 1) note([392, 440, 523, 587, 659, 784][pas % 6], 0, .7, .035); recit = pas;
+  if (k <= 0) z.textContent = 'La vie prend racine…';
+  else if (k >= 1) { z.textContent = bilanVie(m, S.cours.main.length); $('voix').textContent = z.textContent; }
+  else z.textContent = pas < e.betes.length ? ARRIVEE[e.betes[pas]] : PEUPLE[m[e.lieux[Math.min(pas, e.etapes - 1) - e.betes.length]]]?.[1] || '';
+}
+const bilanVie = (m, reste) => { const e = essorDe(m); return `${e.nb} habitants, ${pluriel(e.sortes, 'milieu', 'milieux')}.` + (reste ? ` ${pluriel(reste, 'geste économisé', 'gestes économisés')} : elle gagne un anneau.` : ''); };
+let panne = false;
+function image_suivante(ms) {
+  requestAnimationFrame(image_suivante); if (document.hidden || panne) return;
+  try {
+    const reel = ms / 1000, t = calme ? .5 : reel; cadre(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(fond, 0, 0); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (vue === 'jeu') partie(t, reel); else if (vue === 'accueil') galaxie(calme ? debut + 2 : t); else systeme(t);
+  } catch (e) { panne = true; console.error(e); }
+}
+
+/* ---------- Commandes ---------- */
+function vise(e) {
+  const c = S.cours; if (vue !== 'jeu' || c.etat !== 'jeu') return -1;
+  const x = e.clientX - G.x, y = e.clientY - G.y, d = Math.hypot(x, y); if (d < G.R * .3 || d > G.R * 1.75) return -1;
+  const n = c.monde.length; return ((Math.round((Math.atan2(y, x) + Math.PI / 2) / (TAU / n)) % n) + n) % n;
+}
+let appui = false;
+ciel.addEventListener('pointerdown', e => { if (!e.isPrimary || e.button) return; appui = true; try { ciel.setPointerCapture(e.pointerId); } catch {} cible = vise(e); if (cible >= 0) vibre(5); });
+ciel.addEventListener('pointermove', e => { if (!e.isPrimary || !appui && e.pointerType !== 'mouse') return; const v = vise(e); if (v !== cible) { cible = v; if (appui && v >= 0) vibre(5); } });
+ciel.addEventListener('pointerup', e => {
+  if (!appui || !e.isPrimary) return; appui = false;
+  if (vue === 'accueil') { let m = null, d = 40; for (const [x, y, i] of places) { const q = Math.hypot(x - e.clientX, y - e.clientY); if (q < d) { d = q; m = i; } } if (m !== null && S.systemes[m]) { visible = m; vue = 'systeme'; rendre(); } return; }
+  const v = vise(e); cible = -1; if (v >= 0) agir(v);
+});
+ciel.addEventListener('pointercancel', () => { appui = false; cible = -1; });
+ciel.addEventListener('pointerleave', () => { if (!appui) cible = -1; });
+ciel.addEventListener('blur', () => { cible = -1; });
+addEventListener('keydown', e => {
+  if (vue !== 'jeu' || S.cours.etat !== 'jeu' || e.ctrlKey || e.metaKey || e.altKey) return; const c = S.cours, n = c.monde.length;
+  if (/^[1-7]$/.test(e.key)) { const g = ORDRE.filter(x => c.tout.includes(x))[e.key - 1]; if (c.main.includes(g)) { choisi = g; message = ''; rendre(); } return; }
+  if (document.activeElement !== ciel) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); cible = cible < 0 ? 0 : (cible + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; const s = appliquer(c.monde, choisi, cible); $('voix').textContent = `Terrain ${cible + 1} sur ${n}, ${TERRAINS[c.monde[cible]][0]}. ${s === c.monde ? 'Aucun effet.' : 'Deviendra ' + TERRAINS[s[cible]][0] + '.'}`; }
+  if ((e.key === 'Enter' || e.key === ' ') && cible >= 0) { e.preventDefault(); const k = cible; cible = -1; agir(k); if (S.cours && S.cours.etat === 'jeu') cible = k; }
+});
+$('maison').onclick = () => { vue = 'accueil'; bilan = null; cible = -1; rendre(); };
+$('son').onclick = () => { S.son = !S.son; garde(); rendre(); note(440, 0, .3); };
+addEventListener('resize', taille);
+
+/* ---------- Sauvegarde en ligne : une fiche privée par système ---------- */
+let base = null, coin = '';
+const envoie = s => { if (base) base.doc(coin + '/' + s.id).set(JSON.parse(JSON.stringify(s))).catch(() => {}); };
+async function synchronise() {
+  try {
+    if (!window.claude?.use) return;
+    const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return;
+    const id = await user.id(); if (!id) return; coin = 'data/users/' + id; base = db;
+    const r = await db.collection(coin).get(), la = new Set(), ici = new Set(S.systemes.map(s => s.id)); let neuf = false;
+    r.docs.forEach(d => { const s = d.data(); if (!valide(s)) return; la.add(s.id); if (!ici.has(s.id)) { S.systemes.push(JSON.parse(JSON.stringify(s))); neuf = true; } });
+    if (!r.metadata?.fromCache) S.systemes.forEach(s => { if (!la.has(s.id)) envoie(s); });
+    if (neuf) { S.systemes.sort((a, b) => a.t - b.t); garde(); if (vue === 'accueil') rendre(); }
+  } catch (e) { console.warn('Sauvegarde en ligne indisponible', e); }
+}
+function demarre(d) {
+  let local = null; try { local = JSON.parse(localStorage.getItem(CLE)); } catch {}
+  charge(local || d?.S); if (d?.vue === 'jeu' && S.cours) entre(); else rendre();
+  synchronise();
+}
+taille(); rendre(); requestAnimationFrame(image_suivante);
+const chaud = window.claude?.hot; chaud?.snapshot?.(() => ({ S: JSON.parse(JSON.stringify(S)), vue }));
+if (chaud?.ready) chaud.ready(demarre); else demarre(chaud?.data);
+}
+</script>
+</body>
+</html>
